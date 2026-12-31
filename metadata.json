@@ -1,0 +1,6 @@
+{
+  "name": "SwipeAnki",
+  "description": "Офлайн-тренажер для интервального изучения иностранных языков с механикой свайпов SM-2, 4 типами карточек, TTS и импортом JSON от ИИ.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

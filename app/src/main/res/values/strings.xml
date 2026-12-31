@@ -1,0 +1,273 @@
+<resources>
+    <string name="app_name">SwipeAnki</string>
+
+    <!-- Navigation -->
+    <string name="nav_decks">Колоды</string>
+    <string name="nav_generator">ИИ-Генератор</string>
+    <string name="nav_stats">Профиль</string>
+
+    <!-- Decks Screen -->
+    <string name="decks_title">SwipeAnki</string>
+    <string name="decks_streak_cd">Ударный режим дней подряд</string>
+    <string name="decks_settings_cd">Настройки и статистика</string>
+    <string name="decks_heatmap_title">Активность</string>
+    <string name="decks_today_progress">Сегодня: %1$d из %2$d</string>
+    <string name="decks_tags_label">Теги</string>
+    <string name="decks_tag_all">Все</string>
+    <string name="decks_mode_cards">Карточки (%1$d)</string>
+    <string name="decks_mode_tests">Тесты (%1$d)</string>
+    <string name="decks_list_button">Список</string>
+    <string name="decks_list_cd">Открыть список карточек и тестов колоды %1$s</string>
+    <string name="decks_counts_summary">Карточки: %1$d • Тесты: %2$d</string>
+    <string name="decks_all_done">Всё выуч.</string>
+    <string name="decks_due_count">%1$d к повт.</string>
+    <string name="decks_new_deck">Новая колода</string>
+    <string name="decks_empty_title">Колод пока нет</string>
+    <string name="decks_empty_subtitle">Создайте колоду вручную или импортируйте карточки из ИИ-генератора</string>
+    <string name="decks_test_picker_title">Выберите режим теста</string>
+    <string name="decks_test_picker_subtitle">Колода: %1$s</string>
+    <string name="decks_quests_title">Ежедневные квесты</string>
+
+    <!-- Deck Detail Screen -->
+    <string name="deck_detail_back_cd">Назад к колодам</string>
+    <string name="deck_detail_tab_cards">Карточки (%1$d)</string>
+    <string name="deck_detail_tab_tests">Тесты (%1$d)</string>
+    <string name="deck_detail_empty_cards">В этой колоде пока нет карточек FLASHCARD</string>
+    <string name="deck_detail_empty_tests">В этой колоде пока нет тестов</string>
+    <string name="deck_detail_delete_cd">Удалить элемент</string>
+    <string name="deck_detail_export_cd">Экспортировать колоду в JSON</string>
+    <string name="deck_detail_export_success">Колода экспортирована (%1$d карт.)</string>
+    <string name="deck_detail_export_error">Не удалось сохранить файл JSON</string>
+
+    <!-- Study Screen -->
+    <string name="study_close_cd">Закрыть сессию</string>
+    <string name="study_tts_cd">Озвучить фразу</string>
+    <string name="study_undo_cd">Отменить последнее действие</string>
+    <string name="study_status_new">Новое</string>
+    <string name="study_status_review">Повторить</string>
+    <string name="study_status_learned">Изучено</string>
+    <string name="study_hint_swipe_left">← Повторить</string>
+    <string name="study_hint_swipe_right">Знаю →</string>
+    <string name="study_bool_hint_left">← Есть ошибка</string>
+    <string name="study_bool_hint_right">Верно →</string>
+    <string name="study_tap_to_flip">Нажмите для перевода • свайпайте в любой момент</string>
+    <string name="study_check_answer">Проверить</string>
+    <string name="study_next_card">Дальше</string>
+    <string name="study_explanation_title">Пояснение</string>
+    <string name="study_correction_title">Правильный вариант</string>
+    <string name="study_word_order_hint">Собирайте предложение, нажимая на слова ниже</string>
+    <string name="study_clear_tokens">Сбросить</string>
+    <string name="study_session_done_title">Сессия завершена</string>
+    <string name="study_session_done_subtitle">Отличная работа! Все задания в очереди пройдены.</string>
+    <string name="study_back_to_decks">К колодам</string>
+    <string name="study_empty_title">Нет заданий для повторения</string>
+    <string name="study_empty_subtitle">В выбранном режиме сейчас нет карточек. Добавьте их через генератор или выберите другой тип.</string>
+    <string name="study_out_of_hearts_title">Сердца закончились!</string>
+    <string name="study_out_of_hearts_body">Продолжить тренировку без бонуса XP или завершить сессию?</string>
+    <string name="study_continue_no_xp">Продолжить без XP</string>
+    <string name="study_finish_session">Завершить</string>
+    <string name="study_quest_completed_toast">Квест выполнен! +%1$d XP</string>
+
+    <!-- Generator & Import Screen -->
+    <string name="gen_title">ИИ-Генератор</string>
+    <string name="gen_tab_create">Создать запрос</string>
+    <string name="gen_tab_import">Вставить ответ</string>
+    <string name="gen_presets_label">Пресеты</string>
+    <string name="gen_save_preset">Сохранить</string>
+    <string name="gen_delete_preset_cd">Удалить пресет</string>
+    <string name="gen_mode_label">Что генерируем</string>
+    <string name="gen_mode_cards">Карточки</string>
+    <string name="gen_mode_tests">Тесты</string>
+    <string name="gen_mode_mixed">Микс</string>
+    <string name="gen_test_types_label">Типы тестов</string>
+    <string name="gen_total_count_label">Количество вопросов / карточек</string>
+    <string name="gen_target_lang">Язык изучения</string>
+    <string name="gen_explanation_lang">Язык пояснений</string>
+    <string name="gen_topic">Тема</string>
+    <string name="gen_level">Уровень (CEFR)</string>
+    <string name="gen_cloze_options">Вариантов в Cloze</string>
+    <string name="gen_copy_prompt">Скопировать промпт</string>
+    <string name="gen_prompt_copied">Промпт скопирован в буфер обмена</string>
+    <string name="gen_paste_clipboard">Вставить из буфера</string>
+    <string name="gen_import_placeholder">Вставьте ответ от ИИ (можно с текстом вокруг ```json ... ```)</string>
+    <string name="gen_preview_stats">Готово: %1$d • Пропущено с ошибкой: %2$d</string>
+    <string name="gen_select_deck">Целевая колода</string>
+    <string name="gen_import_button">Импортировать (%1$d)</string>
+    <string name="gen_import_success">Импортировано карточек: %1$d</string>
+
+    <!-- Stats & Settings Screen -->
+    <string name="stats_title">Статистика и настройки</string>
+    <string name="stats_theme_title">Тема оформления</string>
+    <string name="stats_theme_system">Системная</string>
+    <string name="stats_theme_light">Светлая</string>
+    <string name="stats_theme_dark">Темная</string>
+    <string name="stats_gamification_title">Режим геймификации</string>
+    <string name="stats_gamification_subtitle">XP, уровни, 5 сердец, квесты дня и достижения</string>
+    <string name="stats_auto_tts_title">Авто-озвучка TTS</string>
+    <string name="stats_auto_tts_subtitle">Произносить правильную фразу после ответа</string>
+    <string name="stats_daily_goal_title">Дневная цель</string>
+    <string name="stats_heatmap_year">Активность за год</string>
+    <string name="stats_metric_streak">Стрик</string>
+    <string name="stats_metric_accuracy">Точность</string>
+    <string name="stats_metric_learned">Выучено</string>
+    <string name="stats_metric_total">Всего карт</string>
+    <string name="stats_xp_progress">Уровень %1$d • %2$d / %3$d XP</string>
+    <string name="stats_achievements_title">Достижения</string>
+    <string name="stats_achievement_unlocked">Открыто</string>
+    <string name="stats_achievement_locked">Закрыто</string>
+    <string name="stats_metric_streak_sub">подряд</string>
+    <string name="stats_metric_learned_sub">повторено ≥1</string>
+    <string name="stats_metric_total_sub">в колодах</string>
+
+    <!-- Folders, Tags, Stats & Deck Editor -->
+    <string name="decks_folders_label">Папки</string>
+    <string name="decks_folder_all">Все</string>
+    <string name="decks_folder_none">Без папки</string>
+    <string name="decks_folder_new">Папка</string>
+    <string name="decks_folder_create_title">Новая папка</string>
+    <string name="decks_folder_rename_title">Переименовать папку</string>
+    <string name="decks_folder_name_label">Название папки</string>
+    <string name="decks_folder_name_hint">Например: Грамматика, Путешествия</string>
+    <string name="decks_folder_delete_title">Удалить папку?</string>
+    <string name="decks_folder_delete_body">Папка «%1$s» будет удалена. Все колоды внутри останутся и перейдут в раздел «Без папки».</string>
+    <string name="decks_stat_total">Всего: %1$d</string>
+    <string name="decks_stat_new">Новых: %1$d</string>
+    <string name="decks_stat_lapsed">Забытых: %1$d</string>
+    <string name="decks_edit_deck_title">Редактировать колоду</string>
+    <string name="decks_edit_deck_cd">Редактировать колоду %1$s</string>
+    <string name="decks_tags_input_label">Теги (через запятую)</string>
+    <string name="decks_tags_input_hint">Например: grammar, travel, b1</string>
+    <string name="decks_tts_lang_label">Язык озвучки (TTS)</string>
+    <string name="decks_tts_search_hint">Поиск языка или код (напр. tr-TR)</string>
+    <string name="decks_collapse_cd">Свернуть блок</string>
+    <string name="decks_expand_cd">Развернуть блок</string>
+    <string name="decks_folder_edit_cd">Переименовать или удалить папку</string>
+
+    <!-- Deck Detail extras -->
+    <string name="deck_detail_move_cd">Переместить в другую колоду</string>
+    <string name="deck_detail_move_title">Переместить элемент</string>
+    <string name="deck_detail_move_empty">Создайте еще одну колоду, чтобы перемещать карточки</string>
+    <string name="deck_detail_moved_toast">Перемещено в «%1$s»</string>
+    <string name="deck_detail_edit_cd">Редактировать колоду</string>
+
+    <!-- Generator extras -->
+    <string name="gen_import_tags_label">Теги для импорта (необязательно)</string>
+    <string name="gen_import_tags_hint">Через запятую: grammar, b1, verbs</string>
+    <string name="gen_quick_count_label">Быстрый выбор</string>
+
+    <!-- Search -->
+    <string name="decks_search_placeholder">Поиск колод, папок, тегов и карт…</string>
+    <string name="deck_detail_search_placeholder">Поиск по тексту, пояснению или #тегу…</string>
+    <string name="search_clear_cd">Очистить поиск</string>
+    <string name="decks_card_match_badge">Найдено в картах: %1$d</string>
+
+    <!-- Audio Listening Tests -->
+    <string name="listening_hint_title">Послушайте и выполните задание</string>
+    <string name="listening_play_normal">Прослушать</string>
+    <string name="listening_play_slow">0.75× Медленно</string>
+    <string name="listening_muted_warning">Громкость медиа выключена — прибавьте звук, чтобы слышать фразу.</string>
+    <string name="listening_open_volume">Звук</string>
+    <string name="listening_correct_badge">Верно расслышано!</string>
+    <string name="listening_wrong_badge">Неточное совпадение</string>
+    <string name="listening_order_prompt">Соберите услышанную фразу из слов ниже:</string>
+
+    <!-- Economy, Shop & Awards -->
+    <string name="coins_label">Монеты</string>
+    <string name="streak_freeze_label">Заморозка стрика</string>
+    <string name="streak_freeze_saved_notice">Заморозка стрика спасла вашу серию за вчерашний день!</string>
+    <string name="shop_consumables_title">Бустеры и защита</string>
+    <string name="shop_consumables_subtitle">Пополнение ежедневных сердец для тестов и заморозка стрика</string>
+    <string name="shop_chests_title">Сундуки-подарки</string>
+    <string name="shop_chests_subtitle">Случайные награды: монеты, XP, заморозки и редкие трофеи</string>
+    <string name="shop_trophies_title">Трофеи в коллекцию</string>
+    <string name="shop_trophies_subtitle">Уникальные значки для полки наград в профиле</string>
+    <string name="shop_themes_title">Акцентные цвета</string>
+    <string name="shop_themes_subtitle">Стилизация кнопок и индикаторов в стиле shadcn/ui</string>
+    <string name="shop_active_badge">Активна</string>
+    <string name="shop_owned_badge">В коллекции</string>
+    <string name="shop_apply_button">Применить</string>
+    <string name="awards_trophies_title">Коллекция трофеев</string>
+    <string name="chest_reward_subtitle">Вы открыли сундук и получили:</string>
+    <string name="chest_new_trophy">Новый трофей!</string>
+
+    <!-- In-Session Edit & Exclude -->
+    <string name="study_empty_new_subtitle">Новых карточек в этом режиме больше нет. Попробуйте основной режим или проверьте исключённые.</string>
+    <string name="study_empty_hard_subtitle">Часто забываемых карточек в этом режиме пока нет — отличная память!</string>
+    <string name="study_edit_card_cd">Редактировать карточку</string>
+    <string name="study_exclude_card_cd">Исключить карточку из показа</string>
+    <string name="study_card_excluded_toast">Карточка исключена</string>
+    <string name="study_card_updated_toast">Карточка обновлена</string>
+    <string name="action_undo">Отменить</string>
+    <string name="card_restored_toast">Карточка возвращена в колоду</string>
+    <string name="card_wrong_count_badge">Ошибок: %1$d</string>
+
+    <!-- Card Editor Dialog -->
+    <string name="card_editor_title">Редактировать карточку</string>
+    <string name="card_editor_underlying_notice">Вы редактируете исходную карточку, на основе которой сгенерировано это аудио-задание.</string>
+    <string name="card_editor_front">Лицевая сторона (термин / фраза)</string>
+    <string name="card_editor_context">Контекст / пример (необязательно)</string>
+    <string name="card_editor_back">Обратная сторона (перевод / ответ)</string>
+    <string name="card_editor_statement">Утверждение</string>
+    <string name="card_editor_is_correct">Утверждение верно</string>
+    <string name="card_editor_correction">Исправленный вариант</string>
+    <string name="card_editor_question">Вопрос (с пропуском ___)</string>
+    <string name="card_editor_options_label">Варианты ответа (отметьте правильный)</string>
+    <string name="card_editor_prompt">Задание / перевод</string>
+    <string name="card_editor_correct_phrase">Правильная фраза (слова через пробел)</string>
+    <string name="card_editor_extra_tokens">Лишние слова (через пробел или запятую)</string>
+    <string name="card_editor_speech_text">Текст для озвучки</string>
+    <string name="card_editor_translation_hint">Подсказка перевода (необязательно)</string>
+    <string name="card_editor_explanation">Пояснение (необязательно)</string>
+    <string name="card_editor_tts_text">Текст озвучки TTS (необязательно)</string>
+    <string name="card_editor_tts_hint">Если пусто — используется текст карточки</string>
+
+    <!-- Excluded Cards, Focus Modes & Multi-Select -->
+    <string name="deck_detail_tab_excluded">Исключ. (%1$d)</string>
+    <string name="deck_detail_empty_excluded">В этой колоде нет исключённых карточек</string>
+    <string name="card_restore_cd">Вернуть карточку в активные</string>
+    <string name="decks_excluded_banner_title">Исключённые карточки: %1$d</string>
+    <string name="decks_excluded_banner_subtitle">Открыть список скрытых карт для просмотра, правки или возврата</string>
+    <string name="decks_stat_excluded">Скрыто: %1$d</string>
+    <string name="excluded_screen_title">Исключённые карточки</string>
+    <string name="excluded_search_placeholder">Поиск по тексту, тегам или колоде…</string>
+    <string name="excluded_empty_title">Исключённых карточек нет</string>
+    <string name="excluded_empty_subtitle">Скрывайте карточки прямо во время учёбы или через выделение в колоде — они появятся здесь.</string>
+    <string name="focus_new_only">Только новые (%1$d)</string>
+    <string name="focus_hard_only">Часто забываемые (%1$d)</string>
+    <string name="focus_mode_mixed_desc">Все подходящие карточки и тесты подряд</string>
+    <string name="focus_mode_cards_desc">Режим заучивания карточек</string>
+    <string name="focus_mode_tests_desc">Cloze, Правда/Ложь, Порядок слов и Аудио</string>
+    <string name="focus_mode_listen_mc_desc">Прослушать фразу и выбрать верный вариант</string>
+    <string name="focus_mode_listen_order_desc">Собрать услышанную фразу из слов</string>
+    <string name="bulk_select_button">Выбрать</string>
+    <string name="bulk_exit_selection_cd">Выйти из режима выбора</string>
+    <string name="bulk_selected_count">Выбрано: %1$d</string>
+    <string name="bulk_select_all">Все</string>
+    <string name="bulk_deselect_all">Снять все</string>
+    <string name="bulk_tags_title">Теги (%1$d)</string>
+    <string name="bulk_tags_hint_add">Добавить указанные теги к выбранным карточкам</string>
+    <string name="bulk_tags_hint_replace">Заменить все текущие теги выбранных карточек</string>
+    <string name="bulk_tags_hint_remove">Удалить указанные теги у выбранных карточек</string>
+    <string name="bulk_move_title">Перенести (%1$d)</string>
+    <string name="bulk_action_tags">Теги</string>
+    <string name="bulk_action_move">Перенести</string>
+    <string name="bulk_action_exclude">Скрыть</string>
+    <string name="bulk_action_restore">Вернуть</string>
+    <string name="bulk_action_delete">Удалить</string>
+    <string name="bulk_delete_title">Удалить (%1$d)?</string>
+    <string name="bulk_delete_body">Выбранные карточки будут удалены безвозвратно.</string>
+
+    <!-- Duplicate Preset Prompt -->
+    <string name="gen_duplicate_preset_title">Пресет «%1$s» уже существует</string>
+    <string name="gen_duplicate_builtin_body">Это встроенный пресет, его нельзя перезаписать. Вы можете сохранить настройки как новый пресет.</string>
+    <string name="gen_duplicate_preset_body">Заменить параметры существующего пресета текущими настройками или создать ещё один?</string>
+    <string name="gen_duplicate_existing_summary">Текущий: %1$s (%2$s), %3$d карт.</string>
+    <string name="gen_duplicate_new_summary">Новый: %1$s (%2$s), %3$d карт.</string>
+    <string name="gen_duplicate_replace_button">Заменить</string>
+    <string name="gen_duplicate_create_new_button">Создать новый</string>
+
+    <!-- Standalone Shop Screen -->
+    <string name="shop_screen_title">Магазин</string>
+    <string name="shop_back_cd">Назад</string>
+    <string name="shop_open_cd">Открыть магазин</string>
+</resources>
