@@ -3,6 +3,8 @@ package com.example.ui.screens.generator
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -30,6 +32,7 @@ import androidx.compose.material.icons.outlined.ContentPaste
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.DownloadDone
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -44,6 +47,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,8 +62,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import com.example.data.local.CardPayload
 import com.example.data.local.PromptPresetEntity
 import com.example.data.local.parseTagsCsv
+import com.example.data.parser.AnkiDelimiter
+import com.example.data.parser.AnkiTextParser
+import com.example.data.parser.ImportFormatKind
 import com.example.domain.prompt.GeneratorMode
 import com.example.domain.prompt.PromptBuilder
 import com.example.ui.theme.JetBrainsMonoFontFamily
@@ -70,8 +78,12 @@ import com.example.ui.theme.ShadcnButtonVariant
 import com.example.ui.theme.ShadcnCard
 import com.example.ui.theme.ShadcnChip
 import com.example.ui.theme.ShadcnDivider
+import com.example.ui.theme.ShadcnSwitchRow
 import com.example.ui.theme.ShadcnTextField
 import com.example.ui.theme.ShadcnTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun GeneratorImportScreen(
@@ -83,8 +95,29 @@ fun GeneratorImportScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val colors = ShadcnTheme.colors
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     var showSavePresetDialog by remember { mutableStateOf(false) }
+
+    val openImportFileLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val loaded = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.bufferedReader(Charsets.UTF_8)?.use {
+                        it.readText()
+                    }
+                }.getOrNull()
+            }
+            if (loaded.isNullOrBlank()) {
+                viewModel.showMessage(context.getString(R.string.gen_import_file_error))
+            } else {
+                viewModel.updateImportText(loaded)
+            }
+        }
+    }
 
     LaunchedEffect(preselectedDeckId) {
         if (preselectedDeckId != null && preselectedDeckId > 0L) {
@@ -182,6 +215,11 @@ fun GeneratorImportScreen(
                         } else {
                             viewModel.updateImportText(pasted)
                         }
+                    },
+                    onPickFile = {
+                        openImportFileLauncher.launch(
+                            arrayOf("text/*", "application/json", "*/*")
+                        )
                     },
                     onImportClick = {
                         viewModel.importParsedCards {
@@ -616,10 +654,14 @@ private fun PasteImportTab(
     state: GeneratorUiState,
     viewModel: GeneratorViewModel,
     onPasteClipboard: () -> Unit,
+    onPickFile: () -> Unit,
     onImportClick: () -> Unit
 ) {
     val colors = ShadcnTheme.colors
     val parseResult = state.parseResult
+    val showAnkiControls = state.ankiDelimiter != AnkiDelimiter.AUTO ||
+        parseResult?.detectedFormat == ImportFormatKind.ANKI ||
+        (state.rawImportText.isNotBlank() && !AnkiTextParser.looksLikeJson(state.rawImportText))
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -646,6 +688,19 @@ private fun PasteImportTab(
                         .weight(1f)
                         .testTag("paste_clipboard_button")
                 )
+                ShadcnButton(
+                    text = stringResource(R.string.gen_import_file_button),
+                    onClick = onPickFile,
+                    variant = ShadcnButtonVariant.Outline,
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Outlined.UploadFile,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    },
+                    modifier = Modifier.testTag("import_file_button")
+                )
                 if (state.rawImportText.isNotEmpty()) {
                     ShadcnButton(
                         text = "Очистить",
@@ -661,13 +716,76 @@ private fun PasteImportTab(
             ShadcnTextField(
                 value = state.rawImportText,
                 onValueChange = viewModel::updateImportText,
-                placeholder = stringResource(R.string.gen_import_placeholder),
+                placeholder = stringResource(R.string.gen_import_anki_placeholder),
                 singleLine = false,
                 minHeight = 160.dp,
                 maxLines = 18,
                 monospace = true,
                 modifier = Modifier.testTag("import_json_input")
             )
+        }
+
+        if (showAnkiControls) {
+            item(key = "anki_options") {
+                ShadcnCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentPadding = PaddingValues(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = stringResource(R.string.gen_anki_delimiter_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = colors.foreground
+                        )
+                        val badgeLabel = when (parseResult?.detectedFormat) {
+                            ImportFormatKind.ANKI -> "Anki (${parseResult.detectedDelimiter ?: "?"})"
+                            ImportFormatKind.JSON -> "JSON"
+                            null -> "Anki"
+                        }
+                        ShadcnBadge(
+                            text = badgeLabel,
+                            variant = ShadcnBadgeVariant.Secondary
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        AnkiDelimiter.entries.forEach { delim ->
+                            ShadcnChip(
+                                text = delim.label,
+                                selected = state.ankiDelimiter == delim,
+                                onClick = { viewModel.updateAnkiDelimiter(delim) },
+                                modifier = Modifier.testTag("anki_delimiter_${delim.name.lowercase()}")
+                            )
+                        }
+                    }
+                    if (state.ankiDelimiter == AnkiDelimiter.CUSTOM) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        ShadcnTextField(
+                            value = state.customDelimiter,
+                            onValueChange = viewModel::updateCustomDelimiter,
+                            label = stringResource(R.string.gen_anki_custom_delimiter_label),
+                            placeholder = stringResource(R.string.gen_anki_custom_delimiter_hint),
+                            modifier = Modifier.testTag("anki_custom_delimiter_input")
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    ShadcnSwitchRow(
+                        title = stringResource(R.string.gen_anki_swap_sides_title),
+                        checked = state.swapAnkiSides,
+                        onCheckedChange = { viewModel.toggleSwapAnkiSides() },
+                        testTag = "anki_swap_sides_switch"
+                    )
+                }
+            }
         }
 
         // Deck Selection + optional tags for import
@@ -765,10 +883,11 @@ private fun PasteImportTab(
                                 text = stringResource(
                                     R.string.gen_preview_stats,
                                     parseResult.validCards.size,
-                                    parseResult.errors.size
+                                    parseResult.duplicatesInBatchCount
                                 ),
                                 style = MaterialTheme.typography.titleSmall,
-                                color = colors.foreground
+                                color = colors.foreground,
+                                modifier = Modifier.weight(1f)
                             )
                             if (parseResult.hasValidCards) {
                                 ShadcnBadge(
@@ -779,11 +898,24 @@ private fun PasteImportTab(
                         }
 
                         if (parseResult.errors.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(8.dp))
-                            parseResult.errors.forEach { err ->
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = stringResource(R.string.gen_preview_errors_count, parseResult.errors.size),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.destructive
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            parseResult.errors.take(5).forEach { err ->
                                 Text(
-                                    text = "• Карточка #${err.index}: ${err.reason}",
+                                    text = "• Строка #${err.index}: ${err.reason}",
                                     style = MaterialTheme.typography.bodySmall,
+                                    color = colors.destructive
+                                )
+                            }
+                            if (parseResult.errors.size > 5) {
+                                Text(
+                                    text = "…и ещё ${parseResult.errors.size - 5}",
+                                    style = MaterialTheme.typography.labelSmall,
                                     color = colors.destructive
                                 )
                             }
@@ -812,6 +944,7 @@ private fun PasteImportTab(
 
             if (parseResult.validCards.isNotEmpty()) {
                 itemsIndexed(parseResult.validCards, key = { idx, _ -> "preview_$idx" }) { index, parsed ->
+                    val flashContext = (parsed.payload as? CardPayload.Flashcard)?.frontContext.orEmpty()
                     ShadcnCard(
                         modifier = Modifier.fillMaxWidth(),
                         contentPadding = PaddingValues(12.dp)
@@ -839,6 +972,16 @@ private fun PasteImportTab(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis
                         )
+                        if (flashContext.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = flashContext,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = colors.mutedForeground,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = parsed.previewSubtitle(),

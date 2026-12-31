@@ -13,6 +13,7 @@ import com.example.data.local.DeckWithStats
 import com.example.data.local.ExcludedCardItem
 import com.example.data.local.FolderDao
 import com.example.data.local.FolderEntity
+import com.example.data.local.ImportSummary
 import com.example.data.local.PromptPresetDao
 import com.example.data.local.PromptPresetEntity
 import com.example.data.local.StudyCard
@@ -264,6 +265,49 @@ class SwipeAnkiRepository(
         )
     }
 
+    suspend fun createCard(
+        deckId: Long,
+        payload: CardPayload,
+        tags: List<String>,
+        explanation: String,
+        ttsText: String
+    ): Long {
+        val cardType = when (payload) {
+            is CardPayload.Flashcard -> CardType.FLASHCARD
+            is CardPayload.SwipeBool -> CardType.SWIPE_BOOL
+            is CardPayload.ClozeMc -> CardType.CLOZE_MC
+            is CardPayload.WordOrder -> CardType.WORD_ORDER
+            is CardPayload.ListeningMc -> CardType.LISTENING_MC
+            is CardPayload.ListeningOrder -> CardType.LISTENING_ORDER
+        }
+        val cleanTags = tags.toTagsCsv()
+        val resolvedTts = ttsText.trim().ifBlank {
+            ListeningTestGenerator.extractSpeechText(
+                entity = CardEntity(deckId = deckId, type = cardType.name, payloadJson = ""),
+                payload = payload
+            )
+        }
+        val entity = CardEntity(
+            deckId = deckId,
+            type = cardType.name,
+            payloadJson = CardJsonParser.encodePayload(payload),
+            tagsCsv = cleanTags,
+            explanation = explanation.trim(),
+            ttsText = resolvedTts,
+            dueAtMillis = 0L
+        )
+        val id = cardDao.insertCard(entity)
+        val cleanTagList = cleanTags.parseTagsCsv()
+        if (cleanTagList.isNotEmpty()) {
+            val deck = deckDao.getDeckById(deckId)
+            if (deck != null) {
+                val merged = (deck.tagsCsv.parseTagsCsv() + cleanTagList).distinct()
+                deckDao.updateDeck(deck.copy(tagsCsv = merged.toTagsCsv()))
+            }
+        }
+        return id
+    }
+
     suspend fun getStudyCards(
         deckId: Long,
         tagFilter: String?,
@@ -388,6 +432,52 @@ class SwipeAnkiRepository(
         return result to completedQuests
     }
 
+    suspend fun revertLastReview(
+        cardId: Long,
+        wasCorrect: Boolean,
+        xpDelta: Int,
+        coinsDelta: Int,
+        previousCardState: CardEntity? = null
+    ) {
+        val todayEpoch = Sm2Scheduler.currentLocalEpochDay()
+        val existingActivity = activityDao.getByDay(todayEpoch)
+        if (existingActivity != null) {
+            activityDao.upsert(
+                DailyActivityEntity(
+                    dateEpochDay = todayEpoch,
+                    reviewedCount = (existingActivity.reviewedCount - 1).coerceAtLeast(0),
+                    correctCount = (existingActivity.correctCount - if (wasCorrect) 1 else 0).coerceAtLeast(0)
+                )
+            )
+        }
+
+        val currentCard = cardDao.getCardById(cardId)
+        val isTestCard = currentCard?.let { it.type != CardType.FLASHCARD.name } ?: false
+        val isListeningCard = currentCard?.let {
+            it.type == CardType.LISTENING_MC.name || it.type == CardType.LISTENING_ORDER.name
+        } ?: false
+
+        if (currentCard != null && previousCardState != null) {
+            cardDao.updateCard(
+                currentCard.copy(
+                    repetitions = previousCardState.repetitions,
+                    intervalDays = previousCardState.intervalDays,
+                    easeFactor = previousCardState.easeFactor,
+                    dueAtMillis = previousCardState.dueAtMillis,
+                    lapses = previousCardState.lapses,
+                    wrongCount = previousCardState.wrongCount
+                )
+            )
+        }
+
+        preferencesDataStore.revertReviewRewards(
+            xpDelta = xpDelta,
+            coinsDelta = coinsDelta,
+            isTestCard = isTestCard,
+            isListeningCard = isListeningCard
+        )
+    }
+
     suspend fun recordSessionCompleted(
         survivedWithHearts: Boolean,
         gamificationEnabled: Boolean,
@@ -441,18 +531,45 @@ class SwipeAnkiRepository(
         targetDeckId: Long,
         cards: List<ParsedCard>,
         deckTags: List<String>
-    ): Int {
-        if (cards.isEmpty()) return 0
-        val entities = cards.map { it.toCardEntity(targetDeckId) }
+    ): ImportSummary {
+        if (cards.isEmpty()) return ImportSummary(importedCount = 0, skippedDuplicatesCount = 0)
+        val existingEntities = cardDao.getCardsForDeck(targetDeckId)
+        val knownKeys = existingEntities.mapNotNull { entity ->
+            val payload = CardJsonParser.decodePayload(entity.payloadJson) ?: return@mapNotNull null
+            StudyCard(
+                entity = entity,
+                payload = payload,
+                tags = entity.tagsCsv.parseTagsCsv()
+            ).deduplicationKey
+        }.toMutableSet()
+
+        val uniqueIncoming = mutableListOf<ParsedCard>()
+        var skippedDuplicates = 0
+        cards.forEach { card ->
+            if (knownKeys.add(card.deduplicationKey)) {
+                uniqueIncoming.add(card)
+            } else {
+                skippedDuplicates++
+            }
+        }
+
+        if (uniqueIncoming.isEmpty()) {
+            return ImportSummary(importedCount = 0, skippedDuplicatesCount = skippedDuplicates)
+        }
+
+        val entities = uniqueIncoming.map { it.toCardEntity(targetDeckId) }
         cardDao.insertCards(entities)
 
         val deck = deckDao.getDeckById(targetDeckId)
         if (deck != null) {
             val mergedTags = (deck.tagsCsv.parseTagsCsv() + deckTags +
-                cards.flatMap { it.tags }).distinct()
+                uniqueIncoming.flatMap { it.tags }).distinct()
             deckDao.updateDeck(deck.copy(tagsCsv = mergedTags.toTagsCsv()))
         }
-        return entities.size
+        return ImportSummary(
+            importedCount = entities.size,
+            skippedDuplicatesCount = skippedDuplicates
+        )
     }
 
     suspend fun findPresetByTitleIgnoreCase(title: String): PromptPresetEntity? =

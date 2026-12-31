@@ -145,6 +145,9 @@ data class StudyCard(
         is CardPayload.ListeningOrder -> p.translationHint.ifBlank { p.correctTokens.joinToString(" ") }
     }
 
+    val deduplicationKey: String
+        get() = "${cardType.name}:${summaryTitle().trim().lowercase()}"
+
     fun matchesQuery(query: String): Boolean {
         val q = query.trim().removePrefix("#").lowercase()
         if (q.isEmpty()) return true
@@ -176,6 +179,11 @@ enum class BulkTagAction(val label: String) {
 data class ExcludedCardItem(
     val studyCard: StudyCard,
     val deckName: String
+)
+
+data class ImportSummary(
+    val importedCount: Int,
+    val skippedDuplicatesCount: Int
 )
 
 data class DeckWithStats(

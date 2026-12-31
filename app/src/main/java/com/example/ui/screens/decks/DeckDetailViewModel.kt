@@ -44,6 +44,7 @@ data class DeckDetailUiState(
     val isSelectionMode: Boolean = false,
     val selectedCardIds: Set<Long> = emptySet(),
     val editingCard: StudyCard? = null,
+    val isCreatingCard: Boolean = false,
     val otherDecks: List<DeckEntity> = emptyList(),
     val folders: List<FolderEntity> = emptyList()
 ) {
@@ -62,7 +63,8 @@ class DeckDetailViewModel(
         val searchQuery: String = "",
         val isSelectionMode: Boolean = false,
         val selectedCardIds: Set<Long> = emptySet(),
-        val editingCard: StudyCard? = null
+        val editingCard: StudyCard? = null,
+        val isCreatingCard: Boolean = false
     )
 
     private val localFlow = MutableStateFlow(LocalUiState())
@@ -101,6 +103,7 @@ class DeckDetailViewModel(
             isSelectionMode = local.isSelectionMode,
             selectedCardIds = sanitizedSelection,
             editingCard = local.editingCard,
+            isCreatingCard = local.isCreatingCard,
             otherDecks = allDecks.filter { it.id != deckId },
             folders = folders
         )
@@ -181,6 +184,32 @@ class DeckDetailViewModel(
                 ttsText = ttsText
             )
             localFlow.update { it.copy(editingCard = null) }
+        }
+    }
+
+    fun openCreateCard() {
+        localFlow.update { it.copy(isCreatingCard = true, editingCard = null) }
+    }
+
+    fun dismissCreateCard() {
+        localFlow.update { it.copy(isCreatingCard = false) }
+    }
+
+    fun createCard(
+        payload: CardPayload,
+        tags: List<String>,
+        explanation: String,
+        ttsText: String
+    ) {
+        viewModelScope.launch {
+            repository.createCard(
+                deckId = deckId,
+                payload = payload,
+                tags = tags,
+                explanation = explanation,
+                ttsText = ttsText
+            )
+            localFlow.update { it.copy(isCreatingCard = false) }
         }
     }
 

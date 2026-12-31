@@ -58,6 +58,9 @@ data class ParsedCard(
         is CardPayload.ListeningMc -> payload.translationHint.ifBlank { payload.options.getOrElse(payload.correctIndex) { "" } }
         is CardPayload.ListeningOrder -> payload.translationHint.ifBlank { payload.correctTokens.joinToString(" ") }
     }
+
+    val deduplicationKey: String
+        get() = "${type.name}:${previewTitle().trim().lowercase()}"
 }
 
 data class CardParseError(
@@ -70,7 +73,10 @@ data class ImportParseResult(
     val tags: List<String> = emptyList(),
     val validCards: List<ParsedCard> = emptyList(),
     val errors: List<CardParseError> = emptyList(),
-    val fatalError: String? = null
+    val duplicatesInBatchCount: Int = 0,
+    val fatalError: String? = null,
+    val detectedDelimiter: String? = null,
+    val detectedFormat: ImportFormatKind = ImportFormatKind.JSON
 ) {
     val hasValidCards: Boolean get() = validCards.isNotEmpty()
 }
@@ -179,6 +185,29 @@ object CardJsonParser {
         return prettyJson.encodeToString(JsonElement.serializer(), root)
     }
 
+    fun parseImport(
+        rawText: String,
+        ankiDelimiter: AnkiDelimiter = AnkiDelimiter.AUTO,
+        customDelimiter: String = "",
+        swapAnkiSides: Boolean = false
+    ): ImportParseResult {
+        val trimmed = rawText.trim()
+        if (trimmed.isEmpty()) {
+            return ImportParseResult(fatalError = "Поле ввода пусто.")
+        }
+        val forceAnki = ankiDelimiter != AnkiDelimiter.AUTO
+        return if (!forceAnki && AnkiTextParser.looksLikeJson(trimmed)) {
+            parse(trimmed)
+        } else {
+            AnkiTextParser.parse(
+                rawText = trimmed,
+                delimiterChoice = ankiDelimiter,
+                customDelimiter = customDelimiter,
+                swapSides = swapAnkiSides
+            )
+        }
+    }
+
     fun parse(rawText: String): ImportParseResult {
         val trimmed = rawText.trim()
         if (trimmed.isEmpty()) {
@@ -216,10 +245,18 @@ object CardJsonParser {
 
         val validCards = mutableListOf<ParsedCard>()
         val errors = mutableListOf<CardParseError>()
+        val seenKeys = mutableSetOf<String>()
+        var duplicatesInBatchCount = 0
 
         cardsArray.forEachIndexed { index, element ->
             val result = runCatching { parseSingleCard(element, deckTags) }
-            result.onSuccess { card -> validCards.add(card) }
+            result.onSuccess { card ->
+                if (seenKeys.add(card.deduplicationKey)) {
+                    validCards.add(card)
+                } else {
+                    duplicatesInBatchCount++
+                }
+            }
             result.onFailure { throwable ->
                 errors.add(
                     CardParseError(
@@ -234,7 +271,8 @@ object CardJsonParser {
             deckSuggestion = deckSuggestion,
             tags = deckTags,
             validCards = validCards,
-            errors = errors
+            errors = errors,
+            duplicatesInBatchCount = duplicatesInBatchCount
         )
     }
 

@@ -34,13 +34,6 @@ object ListeningTestGenerator {
         listOf("bir", "ve", "ile", "için", "de", "da")
     )
 
-    private val fallbackDistractorsEn = listOf(
-        "I am going home now.",
-        "She wants to buy a ticket.",
-        "We met at the station yesterday.",
-        "Could you help me with this?"
-    )
-
     fun extractSpeechText(entity: CardEntity, payload: CardPayload): String {
         val explicit = entity.ttsText.trim()
         if (explicit.isNotEmpty()) return explicit
@@ -91,7 +84,7 @@ object ListeningTestGenerator {
         val generated = allSpeeches
             .filterNot { (card, _) -> card.entity.id in dedicatedIds }
             .filter { (card, _) -> targetCardIds == null || card.entity.id in targetCardIds }
-            .map { (card, speech) ->
+            .mapNotNull { (card, speech) ->
                 val targetOptions = preferredOptionsCount.coerceIn(3, 4)
                 val otherPhrases = allSpeeches
                     .map { it.second }
@@ -104,7 +97,7 @@ object ListeningTestGenerator {
                     if (distractors.size < targetOptions - 1) distractors.add(phrase)
                 }
 
-                // If deck is tiny, mutate words slightly so user always gets 3-4 options
+                // If deck is tiny, mutate words slightly in the same language (never mix English!)
                 if (distractors.size < targetOptions - 1) {
                     val mutated = buildMutatedPhraseDistractors(speech)
                     mutated.forEach { m ->
@@ -116,13 +109,11 @@ object ListeningTestGenerator {
                         }
                     }
                 }
-                fallbackDistractorsEn.forEach { f ->
-                    if (distractors.size < targetOptions - 1 &&
-                        !f.equals(speech, ignoreCase = true) &&
-                        distractors.none { it.equals(f, ignoreCase = true) }
-                    ) {
-                        distractors.add(f)
-                    }
+
+                // If still short (e.g., 1-word or tiny deck), allow as few as 2 options on the same language;
+                // skip only if no alternative can be formed at all.
+                if (distractors.isEmpty()) {
+                    return@mapNotNull null
                 }
 
                 val options = (distractors + speech).shuffled(random)
@@ -263,6 +254,29 @@ object ListeningTestGenerator {
             val copy = tokens.toMutableList()
             copy[targetIdx] = wrong
             results.add(copy.joinToString(" ").replace(" ?", "?").replace(" !", "!").replace(" .", "."))
+        }
+        if (results.isEmpty()) {
+            val wordIndices = tokens.indices.filter { idx -> tokens[idx].any(Char::isLetter) }
+            if (wordIndices.size >= 2) {
+                for (i in 0 until wordIndices.lastIndex) {
+                    val idxA = wordIndices[i]
+                    val idxB = wordIndices[i + 1]
+                    if (!tokens[idxA].equals(tokens[idxB], ignoreCase = true)) {
+                        val copy = tokens.toMutableList()
+                        val tmp = copy[idxA]
+                        copy[idxA] = copy[idxB]
+                        copy[idxB] = tmp
+                        val candidate = copy.joinToString(" ")
+                            .replace(" ?", "?")
+                            .replace(" !", "!")
+                            .replace(" .", ".")
+                        if (!candidate.equals(speech, ignoreCase = true) && candidate !in results) {
+                            results.add(candidate)
+                        }
+                    }
+                    if (results.size >= 2) break
+                }
+            }
         }
         return results
     }

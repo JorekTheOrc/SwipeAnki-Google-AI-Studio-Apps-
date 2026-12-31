@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.data.SwipeAnkiRepository
+import com.example.data.local.CardEntity
 import com.example.data.local.CardPayload
 import com.example.data.local.StudyCard
 import com.example.data.local.StudyFilter
@@ -13,6 +14,7 @@ import com.example.data.local.TokenChip
 import com.example.domain.srs.Sm2Scheduler
 import com.example.domain.srs.SwipeQuality
 import com.example.domain.tts.TtsManager
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -51,11 +53,18 @@ private data class StudyUndoSnapshot(
     val knownCount: Int,
     val correctAttempts: Int,
     val totalAttempts: Int,
+    val mistakesInSession: Int,
     val comboStreak: Int,
     val sessionXpEarned: Int,
+    val sessionCoinsEarned: Int,
     val heartsRemaining: Int,
     val xpBonusDisabled: Boolean,
-    val isFlashcardRevealed: Boolean
+    val isFlashcardRevealed: Boolean,
+    val lastReviewedCardId: Long?,
+    val previousCardEntity: CardEntity,
+    val lastReviewWasCorrect: Boolean,
+    val lastReviewXpDelta: Int,
+    val lastReviewCoinsDelta: Int
 )
 
 data class StudyUiState(
@@ -169,6 +178,7 @@ class StudyViewModel(
     private val undoStack = ArrayDeque<StudyUndoSnapshot>()
     private var lastAutoSpokenKey: Int = -1
     private var lastExcludedCard: StudyCard? = null
+    private var lastReviewJob: Job? = null
 
     init {
         loadSession()
@@ -568,8 +578,10 @@ class StudyViewModel(
                 knownCount = snapshot.knownCount,
                 correctAttempts = snapshot.correctAttempts,
                 totalAttempts = snapshot.totalAttempts,
+                mistakesInSession = snapshot.mistakesInSession,
                 comboStreak = snapshot.comboStreak,
                 sessionXpEarned = snapshot.sessionXpEarned,
+                sessionCoinsEarned = snapshot.sessionCoinsEarned,
                 heartsRemaining = keepHearts,
                 xpBonusDisabled = snapshot.xpBonusDisabled,
                 showOutOfHeartsDialog = false,
@@ -585,6 +597,21 @@ class StudyViewModel(
                 wordOrderChecked = false,
                 wordOrderWasCorrect = null
             )
+        }
+        val pendingReviewJob = lastReviewJob
+        lastReviewJob = null
+        val reviewedCardId = snapshot.lastReviewedCardId
+        if (reviewedCardId != null) {
+            viewModelScope.launch {
+                pendingReviewJob?.join()
+                repository.revertLastReview(
+                    cardId = reviewedCardId,
+                    wasCorrect = snapshot.lastReviewWasCorrect,
+                    xpDelta = snapshot.lastReviewXpDelta,
+                    coinsDelta = snapshot.lastReviewCoinsDelta,
+                    previousCardState = snapshot.previousCardEntity
+                )
+            }
         }
         _events.tryEmit(StudyEvent.Undone)
         maybeAutoSpeakListeningCard(firstCard, nextKey)
@@ -632,25 +659,6 @@ class StudyViewModel(
 
     private fun commitReviewAndAdvance(card: StudyCard, quality: SwipeQuality) {
         val state = _uiState.value
-        undoStack.addLast(
-            StudyUndoSnapshot(
-                queue = state.queue,
-                completedCount = state.completedCount,
-                againCount = state.againCount,
-                knownCount = state.knownCount,
-                correctAttempts = state.correctAttempts,
-                totalAttempts = state.totalAttempts,
-                comboStreak = state.comboStreak,
-                sessionXpEarned = state.sessionXpEarned,
-                heartsRemaining = state.heartsRemaining,
-                xpBonusDisabled = state.xpBonusDisabled,
-                isFlashcardRevealed = state.isFlashcardRevealed
-            )
-        )
-        if (undoStack.size > 30) {
-            undoStack.removeFirst()
-        }
-
         val isCorrect = quality == SwipeQuality.GOOD
         val prevComboMult = Sm2Scheduler.computeComboMultiplier(state.comboStreak)
         val nextCombo = if (isCorrect) state.comboStreak + 1 else 0
@@ -663,6 +671,32 @@ class StudyViewModel(
         val awardRewards = state.gamificationEnabled && !state.xpBonusDisabled
         val xpGain = if (awardRewards) Sm2Scheduler.computeXpGain(isCorrect, nextCombo) else 0
         val coinsGain = if (awardRewards) Sm2Scheduler.computeCoinsGain(isCorrect, nextCombo) else 0
+
+        undoStack.addLast(
+            StudyUndoSnapshot(
+                queue = state.queue,
+                completedCount = state.completedCount,
+                againCount = state.againCount,
+                knownCount = state.knownCount,
+                correctAttempts = state.correctAttempts,
+                totalAttempts = state.totalAttempts,
+                mistakesInSession = state.mistakesInSession,
+                comboStreak = state.comboStreak,
+                sessionXpEarned = state.sessionXpEarned,
+                sessionCoinsEarned = state.sessionCoinsEarned,
+                heartsRemaining = state.heartsRemaining,
+                xpBonusDisabled = state.xpBonusDisabled,
+                isFlashcardRevealed = state.isFlashcardRevealed,
+                lastReviewedCardId = card.entity.id,
+                previousCardEntity = card.entity,
+                lastReviewWasCorrect = isCorrect,
+                lastReviewXpDelta = xpGain,
+                lastReviewCoinsDelta = coinsGain
+            )
+        )
+        if (undoStack.size > 30) {
+            undoStack.removeFirst()
+        }
 
         val remainingWithoutFirst = state.queue.drop(1)
         val nextQueue = if (isCorrect) remainingWithoutFirst else remainingWithoutFirst + card
@@ -705,7 +739,7 @@ class StudyViewModel(
             maybeAutoSpeakListeningCard(nextCard, nextGenKey)
         }
 
-        viewModelScope.launch {
+        lastReviewJob = viewModelScope.launch {
             val (_, completedQuests) = repository.recordSwipeReview(
                 card = card.entity,
                 quality = quality,

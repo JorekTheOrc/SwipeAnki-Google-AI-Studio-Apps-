@@ -3,6 +3,8 @@ package com.example.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -52,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.local.BulkTagAction
 import com.example.data.local.CardPayload
+import com.example.data.local.CardType
 import com.example.data.local.DeckEntity
 import com.example.data.local.FolderEntity
 import com.example.data.local.StudyCard
@@ -66,48 +69,55 @@ import com.example.ui.theme.ShadcnSwitchRow
 import com.example.ui.theme.ShadcnTextField
 import com.example.ui.theme.ShadcnTheme
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CardEditorDialog(
-    studyCard: StudyCard,
+    studyCard: StudyCard? = null,
     isDerivedListeningWarning: Boolean = false,
     onDismiss: () -> Unit,
     onSave: (payload: CardPayload, tags: List<String>, explanation: String, ttsText: String) -> Unit
 ) {
     val colors = ShadcnTheme.colors
-    val initialPayload = studyCard.payload
+    val isCreateMode = studyCard == null
+    val cardKey = studyCard?.entity?.id ?: -1L
+    val initialPayload = studyCard?.payload
+
+    var selectedType by remember(cardKey) {
+        mutableStateOf(studyCard?.cardType ?: CardType.FLASHCARD)
+    }
 
     // Common fields
-    var tagsText by remember(studyCard.entity.id) { mutableStateOf(studyCard.tags.joinToString(", ")) }
-    var explanation by remember(studyCard.entity.id) { mutableStateOf(studyCard.entity.explanation) }
-    var ttsText by remember(studyCard.entity.id) { mutableStateOf(studyCard.entity.ttsText) }
+    var tagsText by remember(cardKey) { mutableStateOf(studyCard?.tags?.joinToString(", ").orEmpty()) }
+    var explanation by remember(cardKey) { mutableStateOf(studyCard?.entity?.explanation.orEmpty()) }
+    var ttsText by remember(cardKey) { mutableStateOf(studyCard?.entity?.ttsText.orEmpty()) }
 
     // Flashcard
-    var front by remember(studyCard.entity.id) {
+    var front by remember(cardKey) {
         mutableStateOf((initialPayload as? CardPayload.Flashcard)?.front.orEmpty())
     }
-    var frontContext by remember(studyCard.entity.id) {
+    var frontContext by remember(cardKey) {
         mutableStateOf((initialPayload as? CardPayload.Flashcard)?.frontContext.orEmpty())
     }
-    var back by remember(studyCard.entity.id) {
+    var back by remember(cardKey) {
         mutableStateOf((initialPayload as? CardPayload.Flashcard)?.back.orEmpty())
     }
 
     // SwipeBool
-    var statement by remember(studyCard.entity.id) {
+    var statement by remember(cardKey) {
         mutableStateOf((initialPayload as? CardPayload.SwipeBool)?.statement.orEmpty())
     }
-    var isCorrectBool by remember(studyCard.entity.id) {
+    var isCorrectBool by remember(cardKey) {
         mutableStateOf((initialPayload as? CardPayload.SwipeBool)?.isCorrect ?: true)
     }
-    var correction by remember(studyCard.entity.id) {
+    var correction by remember(cardKey) {
         mutableStateOf((initialPayload as? CardPayload.SwipeBool)?.correction.orEmpty())
     }
 
     // ClozeMc & ListeningMc shared state
-    var question by remember(studyCard.entity.id) {
+    var question by remember(cardKey) {
         mutableStateOf((initialPayload as? CardPayload.ClozeMc)?.question.orEmpty())
     }
-    var speechText by remember(studyCard.entity.id) {
+    var speechText by remember(cardKey) {
         mutableStateOf(
             when (initialPayload) {
                 is CardPayload.ListeningMc -> initialPayload.speechText
@@ -116,7 +126,7 @@ fun CardEditorDialog(
             }
         )
     }
-    var translationHint by remember(studyCard.entity.id) {
+    var translationHint by remember(cardKey) {
         mutableStateOf(
             when (initialPayload) {
                 is CardPayload.ListeningMc -> initialPayload.translationHint
@@ -125,17 +135,21 @@ fun CardEditorDialog(
             }
         )
     }
-    val optionsList = remember(studyCard.entity.id) {
+    val optionsList = remember(cardKey) {
         mutableStateListOf<String>().apply {
             val initial = when (initialPayload) {
                 is CardPayload.ClozeMc -> initialPayload.options
                 is CardPayload.ListeningMc -> initialPayload.options
                 else -> emptyList()
             }
-            addAll(initial)
+            if (initial.isNotEmpty()) {
+                addAll(initial)
+            } else {
+                addAll(listOf("", "", "", ""))
+            }
         }
     }
-    var correctIndex by remember(studyCard.entity.id) {
+    var correctIndex by remember(cardKey) {
         mutableIntStateOf(
             when (initialPayload) {
                 is CardPayload.ClozeMc -> initialPayload.correctIndex
@@ -146,10 +160,10 @@ fun CardEditorDialog(
     }
 
     // WordOrder & ListeningOrder shared state
-    var prompt by remember(studyCard.entity.id) {
+    var prompt by remember(cardKey) {
         mutableStateOf((initialPayload as? CardPayload.WordOrder)?.prompt.orEmpty())
     }
-    var correctTokensText by remember(studyCard.entity.id) {
+    var correctTokensText by remember(cardKey) {
         mutableStateOf(
             when (initialPayload) {
                 is CardPayload.WordOrder -> initialPayload.correctTokens.joinToString(" ")
@@ -158,7 +172,7 @@ fun CardEditorDialog(
             }
         )
     }
-    var extraTokensText by remember(studyCard.entity.id) {
+    var extraTokensText by remember(cardKey) {
         mutableStateOf(
             when (initialPayload) {
                 is CardPayload.WordOrder -> initialPayload.extraTokens.joinToString(", ")
@@ -182,19 +196,19 @@ fun CardEditorDialog(
             .map { it.trim() }
             .filter { it.isNotEmpty() }
 
-    val isValid: Boolean = when (initialPayload) {
-        is CardPayload.Flashcard -> front.isNotBlank() && back.isNotBlank()
-        is CardPayload.SwipeBool -> statement.isNotBlank() && (isCorrectBool || correction.isNotBlank())
-        is CardPayload.ClozeMc -> {
+    val isValid: Boolean = when (selectedType) {
+        CardType.FLASHCARD -> front.isNotBlank() && back.isNotBlank()
+        CardType.SWIPE_BOOL -> statement.isNotBlank() && (isCorrectBool || correction.isNotBlank())
+        CardType.CLOZE_MC -> {
             val cleaned = optionsList.map { it.trim() }.filter { it.isNotEmpty() }
             question.isNotBlank() && cleaned.size >= 2 && correctIndex in optionsList.indices && optionsList[correctIndex].isNotBlank()
         }
-        is CardPayload.WordOrder -> prompt.isNotBlank() && parseWordTokens(correctTokensText).size >= 2
-        is CardPayload.ListeningMc -> {
+        CardType.WORD_ORDER -> prompt.isNotBlank() && parseWordTokens(correctTokensText).size >= 2
+        CardType.LISTENING_MC -> {
             val cleaned = optionsList.map { it.trim() }.filter { it.isNotEmpty() }
             speechText.isNotBlank() && cleaned.size >= 2 && correctIndex in optionsList.indices && optionsList[correctIndex].isNotBlank()
         }
-        is CardPayload.ListeningOrder -> speechText.isNotBlank() && parseWordTokens(correctTokensText).size >= 2
+        CardType.LISTENING_ORDER -> speechText.isNotBlank() && parseWordTokens(correctTokensText).size >= 2
     }
 
     AlertDialog(
@@ -208,12 +222,14 @@ fun CardEditorDialog(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text(
-                    text = stringResource(R.string.card_editor_title),
+                    text = stringResource(
+                        if (isCreateMode) R.string.card_editor_create_title else R.string.card_editor_title
+                    ),
                     style = MaterialTheme.typography.titleLarge,
                     modifier = Modifier.weight(1f)
                 )
                 ShadcnBadge(
-                    text = studyCard.cardType.badgeLabel,
+                    text = selectedType.badgeLabel,
                     variant = ShadcnBadgeVariant.Secondary
                 )
             }
@@ -226,6 +242,29 @@ fun CardEditorDialog(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                if (isCreateMode) {
+                    val creatableTypes = listOf(
+                        CardType.FLASHCARD,
+                        CardType.SWIPE_BOOL,
+                        CardType.CLOZE_MC,
+                        CardType.WORD_ORDER
+                    )
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        creatableTypes.forEach { cardType ->
+                            ShadcnChip(
+                                text = cardType.displayName,
+                                selected = selectedType == cardType,
+                                onClick = { selectedType = cardType },
+                                modifier = Modifier.testTag("create_card_type_${cardType.name.lowercase()}")
+                            )
+                        }
+                    }
+                }
+
                 if (isDerivedListeningWarning) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
@@ -241,8 +280,8 @@ fun CardEditorDialog(
                     }
                 }
 
-                when (initialPayload) {
-                    is CardPayload.Flashcard -> {
+                when (selectedType) {
+                    CardType.FLASHCARD -> {
                         ShadcnTextField(
                             value = front,
                             onValueChange = { front = it },
@@ -269,7 +308,7 @@ fun CardEditorDialog(
                         )
                     }
 
-                    is CardPayload.SwipeBool -> {
+                    CardType.SWIPE_BOOL -> {
                         ShadcnTextField(
                             value = statement,
                             onValueChange = { statement = it },
@@ -296,7 +335,7 @@ fun CardEditorDialog(
                         }
                     }
 
-                    is CardPayload.ClozeMc -> {
+                    CardType.CLOZE_MC -> {
                         ShadcnTextField(
                             value = question,
                             onValueChange = { question = it },
@@ -325,7 +364,7 @@ fun CardEditorDialog(
                         )
                     }
 
-                    is CardPayload.WordOrder -> {
+                    CardType.WORD_ORDER -> {
                         ShadcnTextField(
                             value = prompt,
                             onValueChange = { prompt = it },
@@ -353,7 +392,7 @@ fun CardEditorDialog(
                         )
                     }
 
-                    is CardPayload.ListeningMc -> {
+                    CardType.LISTENING_MC -> {
                         ShadcnTextField(
                             value = speechText,
                             onValueChange = { speechText = it },
@@ -389,7 +428,7 @@ fun CardEditorDialog(
                         )
                     }
 
-                    is CardPayload.ListeningOrder -> {
+                    CardType.LISTENING_ORDER -> {
                         ShadcnTextField(
                             value = speechText,
                             onValueChange = { speechText = it },
@@ -455,21 +494,21 @@ fun CardEditorDialog(
         },
         confirmButton = {
             ShadcnButton(
-                text = "Сохранить",
+                text = if (isCreateMode) "Создать" else "Сохранить",
                 enabled = isValid,
                 onClick = {
-                    val newPayload: CardPayload = when (initialPayload) {
-                        is CardPayload.Flashcard -> CardPayload.Flashcard(
+                    val newPayload: CardPayload = when (selectedType) {
+                        CardType.FLASHCARD -> CardPayload.Flashcard(
                             front = front.trim(),
                             frontContext = frontContext.trim(),
                             back = back.trim()
                         )
-                        is CardPayload.SwipeBool -> CardPayload.SwipeBool(
+                        CardType.SWIPE_BOOL -> CardPayload.SwipeBool(
                             statement = statement.trim(),
                             isCorrect = isCorrectBool,
                             correction = if (isCorrectBool) "" else correction.trim()
                         )
-                        is CardPayload.ClozeMc -> {
+                        CardType.CLOZE_MC -> {
                             val selectedText = optionsList[correctIndex].trim()
                             val cleanOptions = optionsList.map { it.trim() }.filter { it.isNotEmpty() }
                             val mappedIdx = cleanOptions.indexOf(selectedText).coerceAtLeast(0)
@@ -479,12 +518,12 @@ fun CardEditorDialog(
                                 correctIndex = mappedIdx
                             )
                         }
-                        is CardPayload.WordOrder -> CardPayload.WordOrder(
+                        CardType.WORD_ORDER -> CardPayload.WordOrder(
                             prompt = prompt.trim(),
                             correctTokens = parseWordTokens(correctTokensText),
                             extraTokens = parseExtraTokens(extraTokensText)
                         )
-                        is CardPayload.ListeningMc -> {
+                        CardType.LISTENING_MC -> {
                             val selectedText = optionsList[correctIndex].trim()
                             val cleanOptions = optionsList.map { it.trim() }.filter { it.isNotEmpty() }
                             val mappedIdx = cleanOptions.indexOf(selectedText).coerceAtLeast(0)
@@ -495,7 +534,7 @@ fun CardEditorDialog(
                                 translationHint = translationHint.trim()
                             )
                         }
-                        is CardPayload.ListeningOrder -> CardPayload.ListeningOrder(
+                        CardType.LISTENING_ORDER -> CardPayload.ListeningOrder(
                             speechText = speechText.trim(),
                             correctTokens = parseWordTokens(correctTokensText),
                             extraTokens = parseExtraTokens(extraTokensText),

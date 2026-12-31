@@ -278,5 +278,130 @@ class CardJsonParserTest {
         assertEquals(false, parsed.validCards[0].toCardEntity(7L).isExcluded)
         assertEquals(true, parsed.validCards[1].toCardEntity(7L).isExcluded)
     }
+
+    @Test
+    fun `deduplicates identical cards within imported batch keeping first occurrence`() {
+        val raw = """
+            {
+              "deckSuggestion": "Dup Test",
+              "cards": [
+                {
+                  "type": "FLASHCARD",
+                  "front": "Look Forward To",
+                  "back": "ждать с нетерпением"
+                },
+                {
+                  "type": "FLASHCARD",
+                  "front": "  look forward to ",
+                  "back": "дубликат с другим регистром"
+                },
+                {
+                  "type": "SWIPE_BOOL",
+                  "statement": "She goes to school.",
+                  "isCorrect": true
+                },
+                {
+                  "type": "SWIPE_BOOL",
+                  "statement": "she goes to school.",
+                  "isCorrect": true
+                },
+                {
+                  "type": "SWIPE_BOOL",
+                  "statement": "Look Forward To",
+                  "isCorrect": true
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val result = CardJsonParser.parse(raw)
+        assertNull(result.fatalError)
+        assertEquals(0, result.errors.size)
+        assertEquals(3, result.validCards.size)
+        assertEquals(2, result.duplicatesInBatchCount)
+        assertEquals("ждать с нетерпением", (result.validCards[0].payload as CardPayload.Flashcard).back)
+    }
+
+    @Test
+    fun `parses pipe-delimited Anki export with HTML br and u tags into front, context, and explanation`() {
+        val raw = """
+            сопоставляет факты<br><br>Инспектор быстро <u>сопоставляет факты</u>.<br><br>сложить два и два<br>связать все факты|ata cabos<br><br>La inspectora <u>ata cabos</u> rápido.<br><br>atar cabos<br>atar todos los cabos
+            настаивает на своём<br><br>Он всегда <u>настаивает на своём</u>.|se sale con la suya<br><br>Él siempre <u>se sale con la suya</u>.
+        """.trimIndent()
+
+        val result = CardJsonParser.parseImport(raw)
+        assertNull(result.fatalError)
+        assertEquals(com.example.data.parser.ImportFormatKind.ANKI, result.detectedFormat)
+        assertEquals("|", result.detectedDelimiter)
+        assertEquals(2, result.validCards.size)
+        assertEquals(0, result.errors.size)
+
+        val first = result.validCards[0]
+        val firstPayload = first.payload as CardPayload.Flashcard
+        assertEquals("сопоставляет факты", firstPayload.front)
+        assertEquals(
+            "Инспектор быстро сопоставляет факты.\nсложить два и два\nсвязать все факты",
+            firstPayload.frontContext
+        )
+        assertEquals("ata cabos", firstPayload.back)
+        assertEquals(
+            "La inspectora ata cabos rápido.\natar cabos\natar todos los cabos",
+            first.explanation
+        )
+        assertEquals("ata cabos", first.ttsText)
+
+        val swapped = CardJsonParser.parseImport(
+            rawText = raw,
+            ankiDelimiter = com.example.data.parser.AnkiDelimiter.PIPE,
+            swapAnkiSides = true
+        )
+        val swappedPayload = swapped.validCards[0].payload as CardPayload.Flashcard
+        assertEquals("ata cabos", swappedPayload.front)
+        assertEquals("сопоставляет факты", swappedPayload.back)
+        assertEquals("ata cabos", swapped.validCards[0].ttsText)
+    }
+
+    @Test
+    fun `parses Anki directives and tab, semicolon, quoted comma, custom delimiters with batch dedup`() {
+        val tabRaw = """
+            #separator:Tab
+            #html:true
+            #deck:Spanish Verbs
+            #tags:verbs b1
+            hablar	говорить	регулярный глагол
+            Hablar	говорить (дубль)	регулярный глагол
+            comer	есть
+        """.trimIndent()
+
+        val tabResult = CardJsonParser.parseImport(tabRaw)
+        assertNull(tabResult.fatalError)
+        assertEquals("Tab", tabResult.detectedDelimiter)
+        assertEquals("Spanish Verbs", tabResult.deckSuggestion)
+        assertEquals(listOf("verbs", "b1"), tabResult.tags)
+        assertEquals(2, tabResult.validCards.size)
+        assertEquals(1, tabResult.duplicatesInBatchCount)
+
+        val csvRaw = "\"to look up, search\";\"искать в словаре\";grammar\n\"take off\";\"взлетать\";phrasal"
+        val semicolonResult = CardJsonParser.parseImport(
+            rawText = csvRaw,
+            ankiDelimiter = com.example.data.parser.AnkiDelimiter.SEMICOLON
+        )
+        assertNull(semicolonResult.fatalError)
+        assertEquals(2, semicolonResult.validCards.size)
+        assertEquals("to look up, search", (semicolonResult.validCards[0].payload as CardPayload.Flashcard).front)
+        assertEquals(listOf("grammar"), semicolonResult.validCards[0].tags)
+
+        val customRaw = "bonjour || привет\nmerci || спасибо"
+        val customResult = CardJsonParser.parseImport(
+            rawText = customRaw,
+            ankiDelimiter = com.example.data.parser.AnkiDelimiter.CUSTOM,
+            customDelimiter = "||"
+        )
+        assertNull(customResult.fatalError)
+        assertEquals("||", customResult.detectedDelimiter)
+        assertEquals(2, customResult.validCards.size)
+        assertEquals("bonjour", (customResult.validCards[0].payload as CardPayload.Flashcard).front)
+        assertEquals("привет", (customResult.validCards[0].payload as CardPayload.Flashcard).back)
+    }
 }
 

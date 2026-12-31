@@ -67,6 +67,8 @@ data class PromptPresetEntity(
     val swipeBoolCount: Int = 4,
     val clozeCount: Int = 4,
     val wordOrderCount: Int = 3,
+    val listeningMcCount: Int = 0,
+    val listeningOrderCount: Int = 0,
     val clozeOptionsCount: Int = 4,
     val isBuiltIn: Boolean = false
 )

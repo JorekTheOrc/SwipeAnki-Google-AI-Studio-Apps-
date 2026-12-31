@@ -8,6 +8,7 @@ import com.example.data.local.CardType
 import com.example.data.local.DeckEntity
 import com.example.data.local.PromptPresetEntity
 import com.example.data.local.parseTagsCsv
+import com.example.data.parser.AnkiDelimiter
 import com.example.data.parser.CardJsonParser
 import com.example.data.parser.ImportParseResult
 import com.example.domain.prompt.GeneratorMode
@@ -41,6 +42,9 @@ data class GeneratorUiState(
     val createNewDeckFromSuggestion: Boolean = false,
     val rawImportText: String = "",
     val extraImportTags: String = "",
+    val ankiDelimiter: AnkiDelimiter = AnkiDelimiter.AUTO,
+    val customDelimiter: String = "",
+    val swapAnkiSides: Boolean = false,
     val parseResult: ImportParseResult? = null,
     val statusMessage: String? = null,
     val duplicatePresetPrompt: DuplicatePresetPrompt? = null
@@ -61,6 +65,9 @@ class GeneratorViewModel(
         val createNewDeckFromSuggestion: Boolean = false,
         val rawImportText: String = "",
         val extraImportTags: String = "",
+        val ankiDelimiter: AnkiDelimiter = AnkiDelimiter.AUTO,
+        val customDelimiter: String = "",
+        val swapAnkiSides: Boolean = false,
         val parseResult: ImportParseResult? = null,
         val statusMessage: String? = null,
         val duplicatePresetPrompt: DuplicatePresetPrompt? = null
@@ -86,6 +93,9 @@ class GeneratorViewModel(
             createNewDeckFromSuggestion = draft.createNewDeckFromSuggestion,
             rawImportText = draft.rawImportText,
             extraImportTags = draft.extraImportTags,
+            ankiDelimiter = draft.ankiDelimiter,
+            customDelimiter = draft.customDelimiter,
+            swapAnkiSides = draft.swapAnkiSides,
             parseResult = draft.parseResult,
             statusMessage = draft.statusMessage,
             duplicatePresetPrompt = draft.duplicatePresetPrompt
@@ -133,15 +143,22 @@ class GeneratorViewModel(
             if (preset.swipeBoolCount > 0) add(CardType.SWIPE_BOOL)
             if (preset.clozeCount > 0) add(CardType.CLOZE_MC)
             if (preset.wordOrderCount > 0) add(CardType.WORD_ORDER)
+            if (preset.listeningMcCount > 0) add(CardType.LISTENING_MC)
+            if (preset.listeningOrderCount > 0) add(CardType.LISTENING_ORDER)
         }.ifEmpty { setOf(CardType.SWIPE_BOOL, CardType.CLOZE_MC, CardType.WORD_ORDER) }
 
+        val testsTotal = preset.swipeBoolCount +
+            preset.clozeCount +
+            preset.wordOrderCount +
+            preset.listeningMcCount +
+            preset.listeningOrderCount
+
         val mode = when {
-            preset.flashcardCount > 0 && (preset.swipeBoolCount + preset.clozeCount + preset.wordOrderCount) > 0 -> GeneratorMode.MIXED
+            preset.flashcardCount > 0 && testsTotal > 0 -> GeneratorMode.MIXED
             preset.flashcardCount > 0 -> GeneratorMode.CARDS
             else -> GeneratorMode.TESTS
         }
-        val total = (preset.flashcardCount + preset.swipeBoolCount + preset.clozeCount + preset.wordOrderCount)
-            .coerceIn(2, 100)
+        val total = (preset.flashcardCount + testsTotal).coerceIn(2, 100)
 
         draftFlow.update {
             it.copy(
@@ -172,9 +189,9 @@ class GeneratorViewModel(
             flashcardCount = dist[CardType.FLASHCARD] ?: 0,
             swipeBoolCount = dist[CardType.SWIPE_BOOL] ?: 0,
             clozeCount = dist[CardType.CLOZE_MC] ?: 0,
-            wordOrderCount = (dist[CardType.WORD_ORDER] ?: 0) +
-                (dist[CardType.LISTENING_MC] ?: 0) +
-                (dist[CardType.LISTENING_ORDER] ?: 0),
+            wordOrderCount = dist[CardType.WORD_ORDER] ?: 0,
+            listeningMcCount = dist[CardType.LISTENING_MC] ?: 0,
+            listeningOrderCount = dist[CardType.LISTENING_ORDER] ?: 0,
             clozeOptionsCount = cfg.clozeOptionsCount,
             isBuiltIn = false
         )
@@ -241,13 +258,41 @@ class GeneratorViewModel(
         }
     }
 
+    private fun reparseDraft(draft: DraftState): ImportParseResult? {
+        if (draft.rawImportText.isBlank()) return null
+        return CardJsonParser.parseImport(
+            rawText = draft.rawImportText,
+            ankiDelimiter = draft.ankiDelimiter,
+            customDelimiter = draft.customDelimiter,
+            swapAnkiSides = draft.swapAnkiSides
+        )
+    }
+
     fun updateImportText(text: String) {
-        val parsed = if (text.isBlank()) null else CardJsonParser.parse(text)
-        draftFlow.update {
-            it.copy(
-                rawImportText = text,
-                parseResult = parsed
-            )
+        draftFlow.update { current ->
+            val updated = current.copy(rawImportText = text)
+            updated.copy(parseResult = reparseDraft(updated))
+        }
+    }
+
+    fun updateAnkiDelimiter(delimiter: AnkiDelimiter) {
+        draftFlow.update { current ->
+            val updated = current.copy(ankiDelimiter = delimiter)
+            updated.copy(parseResult = reparseDraft(updated))
+        }
+    }
+
+    fun updateCustomDelimiter(delimiter: String) {
+        draftFlow.update { current ->
+            val updated = current.copy(customDelimiter = delimiter)
+            updated.copy(parseResult = reparseDraft(updated))
+        }
+    }
+
+    fun toggleSwapAnkiSides() {
+        draftFlow.update { current ->
+            val updated = current.copy(swapAnkiSides = !current.swapAnkiSides)
+            updated.copy(parseResult = reparseDraft(updated))
         }
     }
 
@@ -272,11 +317,12 @@ class GeneratorViewModel(
                 snapshot.selectedDeckId
             }
 
-            val importedCount = repository.importCards(
+            val summary = repository.importCards(
                 targetDeckId = targetDeckId,
                 cards = result.validCards,
                 deckTags = mergedDeckTags
             )
+            val totalSkippedDuplicates = result.duplicatesInBatchCount + summary.skippedDuplicatesCount
 
             draftFlow.update {
                 it.copy(
@@ -285,10 +331,10 @@ class GeneratorViewModel(
                     parseResult = null,
                     createNewDeckFromSuggestion = false,
                     selectedDeckId = targetDeckId,
-                    statusMessage = "Импортировано карточек: $importedCount"
+                    statusMessage = "Готово к импорту: ${summary.importedCount} • Дубликатов пропущено: $totalSkippedDuplicates"
                 )
             }
-            onImported(importedCount)
+            onImported(summary.importedCount)
         }
     }
 

@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
+import androidx.compose.material.icons.outlined.AddCard
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -265,6 +266,17 @@ fun DeckDetailScreen(
                         Icon(
                             imageVector = Icons.Outlined.FileDownload,
                             contentDescription = stringResource(R.string.deck_detail_export_cd),
+                            tint = if (state.deck != null) colors.foreground else colors.mutedForeground
+                        )
+                    }
+                    IconButton(
+                        onClick = viewModel::openCreateCard,
+                        enabled = state.deck != null,
+                        modifier = Modifier.testTag("deck_detail_add_card_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.AddCard,
+                            contentDescription = stringResource(R.string.deck_detail_add_card_cd),
                             tint = if (state.deck != null) colors.foreground else colors.mutedForeground
                         )
                     }
@@ -654,6 +666,14 @@ fun DeckDetailScreen(
             studyCard = card,
             onDismiss = viewModel::dismissEditCard,
             onSave = viewModel::saveEditedCard
+        )
+    }
+
+    if (state.isCreatingCard) {
+        CardEditorDialog(
+            studyCard = null,
+            onDismiss = viewModel::dismissCreateCard,
+            onSave = viewModel::createCard
         )
     }
 

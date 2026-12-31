@@ -8,6 +8,8 @@ import com.example.data.local.DeckEntity
 import com.example.data.local.DeckWithStats
 import com.example.data.local.FolderEntity
 import com.example.data.local.UserPreferences
+import com.example.data.parser.CardJsonParser
+import com.example.domain.gamification.ShopCatalog
 import com.example.domain.srs.DailyQuestItem
 import com.example.domain.srs.GamificationProgress
 import com.example.domain.srs.Sm2Scheduler
@@ -15,6 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -46,7 +49,8 @@ data class DecksUiState(
     val streakFreezes: Int = 0,
     val excludedCardsCount: Int = 0,
     val dailyQuests: List<DailyQuestItem> = emptyList(),
-    val streakFreezeSavedMessage: Boolean = false
+    val streakFreezeSavedMessage: Boolean = false,
+    val ownedTrophyIds: List<String> = emptyList()
 )
 
 class DecksViewModel(
@@ -145,7 +149,10 @@ class DecksViewModel(
             streakFreezes = prefs.streakFreezes,
             excludedCardsCount = decks.sumOf { it.excludedCardsCount },
             dailyQuests = Sm2Scheduler.buildDailyQuests(prefs.dailyQuests),
-            streakFreezeSavedMessage = filters.streakFreezeSaved
+            streakFreezeSavedMessage = filters.streakFreezeSaved,
+            ownedTrophyIds = ShopCatalog.trophies
+                .filter { it.id in prefs.ownedShopItemIds }
+                .map { it.id }
         )
     }.stateIn(
         scope = viewModelScope,
@@ -251,6 +258,23 @@ class DecksViewModel(
         viewModelScope.launch {
             repository.deleteDeck(deck)
         }
+    }
+
+    fun buildExportFileName(deckName: String): String {
+        val safe = deckName
+            .ifBlank { "deck" }
+            .lowercase()
+            .replace(Regex("[^a-zа-яё0-9]+"), "_")
+            .trim('_')
+            .ifBlank { "deck" }
+        return "swipeanki_${safe}.json"
+    }
+
+    suspend fun exportDeckJson(deckId: Long): Pair<String, Int>? {
+        val deck = repository.getDeckById(deckId) ?: return null
+        val cards = repository.observeDeckCards(deckId).first()
+        val json = CardJsonParser.exportDeckToJson(deck, cards)
+        return json to cards.size
     }
 
     class Factory(private val repository: SwipeAnkiRepository) : ViewModelProvider.Factory {

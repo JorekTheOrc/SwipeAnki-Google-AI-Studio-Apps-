@@ -398,14 +398,20 @@ fun StudyScreen(
                             label = "card_flip"
                         )
 
+                        val isAnsweredTest = currentCard.payload !is CardPayload.Flashcard && state.isCurrentTestAnswered
+                        val answeredBorderTarget = if (state.currentTestWasCorrect) colors.success else colors.destructive
+                        val answeredSurfaceTarget = if (state.currentTestWasCorrect) colors.successSoft else colors.destructiveSoft
+
                         val dynamicBorderColor = when {
-                            dragFraction > 0.06f -> lerp(colors.border, colors.success, absFraction)
-                            dragFraction < -0.06f -> lerp(colors.border, colors.warning, absFraction)
+                            isAnsweredTest && absFraction > 0.06f -> lerp(colors.border, answeredBorderTarget, absFraction)
+                            !isAnsweredTest && dragFraction > 0.06f -> lerp(colors.border, colors.success, absFraction)
+                            !isAnsweredTest && dragFraction < -0.06f -> lerp(colors.border, colors.warning, absFraction)
                             else -> colors.border
                         }
                         val dynamicSurfaceColor = when {
-                            dragFraction > 0.06f -> lerp(colors.card, colors.successSoft, absFraction * 0.85f)
-                            dragFraction < -0.06f -> lerp(colors.card, colors.warningSoft, absFraction * 0.85f)
+                            isAnsweredTest && absFraction > 0.06f -> lerp(colors.card, answeredSurfaceTarget, absFraction * 0.85f)
+                            !isAnsweredTest && dragFraction > 0.06f -> lerp(colors.card, colors.successSoft, absFraction * 0.85f)
+                            !isAnsweredTest && dragFraction < -0.06f -> lerp(colors.card, colors.warningSoft, absFraction * 0.85f)
                             else -> colors.card
                         }
 

@@ -58,7 +58,7 @@ object ShopCatalog {
             title = "Пополнение сердец",
             subtitle = "Восстанавливает суточный запас до 5/5 для тестов",
             category = ShopCategory.CONSUMABLES,
-            priceCoins = 40,
+            priceCoins = 180,
             rarity = "Бустер"
         ),
         ShopItem(
@@ -66,7 +66,7 @@ object ShopCatalog {
             title = "Заморозка стрика",
             subtitle = "Автоматически защитит серию, если вы пропустите день",
             category = ShopCategory.CONSUMABLES,
-            priceCoins = 70,
+            priceCoins = 320,
             rarity = "Защита"
         )
     )
@@ -77,7 +77,7 @@ object ShopCatalog {
             title = "Сундук ученика",
             subtitle = "Монеты, бонус XP и шанс получить заморозку или трофей",
             category = ShopCategory.CHESTS,
-            priceCoins = 50,
+            priceCoins = 250,
             rarity = "Обычный"
         ),
         ShopItem(
@@ -85,7 +85,7 @@ object ShopCatalog {
             title = "Редкий сундук",
             subtitle = "Щедрая награда монет, XP, заморозка и высокий шанс на трофей",
             category = ShopCategory.CHESTS,
-            priceCoins = 110,
+            priceCoins = 550,
             rarity = "Редкий"
         )
     )
@@ -96,7 +96,7 @@ object ShopCatalog {
             title = "Звёздный старт",
             subtitle = "Значок за смелый старт обучения",
             category = ShopCategory.TROPHIES,
-            priceCoins = 45,
+            priceCoins = 200,
             rarity = "Обычный"
         ),
         ShopItem(
@@ -104,7 +104,7 @@ object ShopCatalog {
             title = "Меломан",
             subtitle = "Золотые наушники мастера аудирования",
             category = ShopCategory.TROPHIES,
-            priceCoins = 75,
+            priceCoins = 350,
             rarity = "Редкий"
         ),
         ShopItem(
@@ -112,7 +112,7 @@ object ShopCatalog {
             title = "Мудрая сова",
             subtitle = "Символ дисциплины и памяти",
             category = ShopCategory.TROPHIES,
-            priceCoins = 95,
+            priceCoins = 450,
             rarity = "Редкий"
         ),
         ShopItem(
@@ -120,7 +120,7 @@ object ShopCatalog {
             title = "Хранитель огня",
             subtitle = "Пламя неугасающего стрика",
             category = ShopCategory.TROPHIES,
-            priceCoins = 120,
+            priceCoins = 600,
             rarity = "Эпический"
         ),
         ShopItem(
@@ -128,7 +128,7 @@ object ShopCatalog {
             title = "Алмазный ум",
             subtitle = "Награда для самых упорных учеников",
             category = ShopCategory.TROPHIES,
-            priceCoins = 180,
+            priceCoins = 900,
             rarity = "Легендарный"
         ),
         ShopItem(
@@ -136,7 +136,7 @@ object ShopCatalog {
             title = "Корона полиглота",
             subtitle = "Высший трофей вашей коллекции",
             category = ShopCategory.TROPHIES,
-            priceCoins = 260,
+            priceCoins = 1300,
             rarity = "Легендарный"
         )
     )
@@ -156,7 +156,7 @@ object ShopCatalog {
             title = AccentPalette.EMERALD.title,
             subtitle = AccentPalette.EMERALD.description,
             category = ShopCategory.THEMES,
-            priceCoins = 90,
+            priceCoins = 400,
             rarity = "Стиль",
             paletteId = AccentPalette.EMERALD.id
         ),
@@ -165,7 +165,7 @@ object ShopCatalog {
             title = AccentPalette.OCEAN.title,
             subtitle = AccentPalette.OCEAN.description,
             category = ShopCategory.THEMES,
-            priceCoins = 90,
+            priceCoins = 400,
             rarity = "Стиль",
             paletteId = AccentPalette.OCEAN.id
         ),
@@ -174,7 +174,7 @@ object ShopCatalog {
             title = AccentPalette.AMBER.title,
             subtitle = AccentPalette.AMBER.description,
             category = ShopCategory.THEMES,
-            priceCoins = 100,
+            priceCoins = 450,
             rarity = "Редкая",
             paletteId = AccentPalette.AMBER.id
         ),
@@ -183,7 +183,7 @@ object ShopCatalog {
             title = AccentPalette.VIOLET.title,
             subtitle = AccentPalette.VIOLET.description,
             category = ShopCategory.THEMES,
-            priceCoins = 120,
+            priceCoins = 550,
             rarity = "Редкая",
             paletteId = AccentPalette.VIOLET.id
         ),
@@ -192,7 +192,7 @@ object ShopCatalog {
             title = AccentPalette.ROSE.title,
             subtitle = AccentPalette.ROSE.description,
             category = ShopCategory.THEMES,
-            priceCoins = 120,
+            priceCoins = 550,
             rarity = "Эпическая",
             paletteId = AccentPalette.ROSE.id
         )
@@ -213,8 +213,8 @@ object ShopCatalog {
             unownedTrophies.random(random)
         } else null
 
-        val coins = if (isRare) random.nextInt(45, 130) else random.nextInt(20, 65)
-        val xp = if (isRare) random.nextInt(60, 140) else random.nextInt(25, 70)
+        val coins = if (isRare) random.nextInt(180, 420) else random.nextInt(80, 190)
+        val xp = if (isRare) random.nextInt(80, 180) else random.nextInt(35, 90)
         val freezes = if (isRare && random.nextFloat() < 0.6f) 1 else if (!isRare && random.nextFloat() < 0.25f) 1 else 0
 
         return ChestRewardResult(

@@ -231,7 +231,7 @@ class CardManagementAndPresetsTest {
             currentCombo = 1,
             gamificationEnabled = true,
             isListeningCard = false,
-            coinsDelta = 200
+            coinsDelta = 1000
         )
 
         val freeze = com.example.domain.gamification.ShopCatalog.findById(
@@ -248,5 +248,143 @@ class CardManagementAndPresetsTest {
         val afterTheme = repository.preferencesFlow.first()
         assertEquals(emerald.paletteId, afterTheme.accentPaletteId)
         assertTrue(emerald.id in afterTheme.ownedShopItemIds)
+    }
+
+    @Test
+    fun `importCards skips duplicates already in deck and returns accurate ImportSummary`() = runBlocking {
+        val deckId = db.deckDao().insertDeck(DeckEntity(name = "Dedup Deck", languageCode = "en-US"))
+        insertFlashcard(deckId, "existing phrase", "существующая фраза")
+
+        val parsed = CardJsonParser.parse(
+            """
+            {
+              "cards": [
+                {"type": "FLASHCARD", "front": "Existing Phrase", "back": "дубликат"},
+                {"type": "FLASHCARD", "front": "brand new", "back": "совершенно новое"},
+                {"type": "FLASHCARD", "front": "BRAND NEW", "back": "дубликат в пачке"}
+              ]
+            }
+            """.trimIndent()
+        )
+        assertEquals(1, parsed.duplicatesInBatchCount)
+        assertEquals(2, parsed.validCards.size)
+
+        val summary = repository.importCards(deckId, parsed.validCards, emptyList())
+        assertEquals(1, summary.importedCount)
+        assertEquals(1, summary.skippedDuplicatesCount)
+        assertEquals(2, db.cardDao().getCardsForDeck(deckId).size)
+    }
+
+    @Test
+    fun `revertLastReview rolls back SM-2 card state, daily activity, and XP or coins`() = runBlocking {
+        val deckId = db.deckDao().insertDeck(DeckEntity(name = "Undo Deck", languageCode = "en-US"))
+        val original = insertFlashcard(deckId, "undo me", "отмени меня", reps = 1, lapses = 0, wrongCount = 0)
+        val beforePrefs = repository.preferencesFlow.first()
+
+        repository.recordSwipeReview(
+            card = original,
+            quality = SwipeQuality.GOOD,
+            xpDelta = 15,
+            currentCombo = 2,
+            gamificationEnabled = true,
+            isListeningCard = false,
+            coinsDelta = 5
+        )
+
+        val afterReview = db.cardDao().getCardById(original.id)!!
+        assertEquals(2, afterReview.repetitions)
+        val todayEpoch = Sm2Scheduler.currentLocalEpochDay()
+        val activityAfter = db.activityDao().getByDay(todayEpoch)!!
+        assertTrue(activityAfter.reviewedCount >= 1)
+        assertTrue(activityAfter.correctCount >= 1)
+        val prefsAfter = repository.preferencesFlow.first()
+        assertEquals(beforePrefs.coins + 5, prefsAfter.coins)
+        assertEquals(beforePrefs.totalXp + 15, prefsAfter.totalXp)
+
+        repository.revertLastReview(
+            cardId = original.id,
+            wasCorrect = true,
+            xpDelta = 15,
+            coinsDelta = 5,
+            previousCardState = original
+        )
+
+        val rolledBackCard = db.cardDao().getCardById(original.id)!!
+        assertEquals(original.repetitions, rolledBackCard.repetitions)
+        assertEquals(original.intervalDays, rolledBackCard.intervalDays)
+        assertEquals(original.dueAtMillis, rolledBackCard.dueAtMillis)
+        assertEquals(original.wrongCount, rolledBackCard.wrongCount)
+
+        val activityRolledBack = db.activityDao().getByDay(todayEpoch)!!
+        assertEquals(activityAfter.reviewedCount - 1, activityRolledBack.reviewedCount)
+        assertEquals(activityAfter.correctCount - 1, activityRolledBack.correctCount)
+
+        val prefsRolledBack = repository.preferencesFlow.first()
+        assertEquals(beforePrefs.coins, prefsRolledBack.coins)
+        assertEquals(beforePrefs.totalXp, prefsRolledBack.totalXp)
+    }
+
+    @Test
+    fun `prompt presets persist listeningMcCount and listeningOrderCount and createCard inserts manual card`() = runBlocking {
+        val presetId = repository.savePreset(
+            PromptPresetEntity(
+                title = "Audio Drill",
+                targetLanguage = "Испанский",
+                topic = "Restaurant",
+                flashcardCount = 0,
+                swipeBoolCount = 2,
+                clozeCount = 2,
+                wordOrderCount = 0,
+                listeningMcCount = 5,
+                listeningOrderCount = 4,
+                isBuiltIn = false
+            )
+        )
+        val savedPreset = repository.allPresetsFlow.first().first { it.id == presetId }
+        assertEquals(5, savedPreset.listeningMcCount)
+        assertEquals(4, savedPreset.listeningOrderCount)
+
+        val deckId = db.deckDao().insertDeck(DeckEntity(name = "Manual Deck", languageCode = "en-US"))
+        val cardId = repository.createCard(
+            deckId = deckId,
+            payload = CardPayload.ClozeMc(
+                question = "She ___ to Paris yesterday.",
+                options = listOf("go", "went", "gone", "going"),
+                correctIndex = 1
+            ),
+            tags = listOf("Manual", "Past"),
+            explanation = "Past Simple of go is went.",
+            ttsText = "She went to Paris yesterday."
+        )
+        val created = repository.getStudyCardById(cardId)
+        assertNotNull(created)
+        assertEquals(CardType.CLOZE_MC, created!!.cardType)
+        assertEquals("manual", created.tags.first())
+        assertEquals("She went to Paris yesterday.", created.entity.ttsText)
+    }
+
+    @Test
+    fun `rebalanced shop items are in 180-1500 coin range and Anki import deduplicates against existing cards`() = runBlocking {
+        val shop = com.example.domain.gamification.ShopCatalog
+        assertTrue(shop.trophies.all { it.priceCoins in 200..1500 })
+        assertTrue(shop.consumables.all { it.priceCoins >= 180 })
+        assertTrue(shop.chests.all { it.priceCoins >= 250 })
+        assertTrue(shop.themeItems.filter { it.priceCoins > 0 }.all { it.priceCoins >= 400 })
+
+        val deckId = db.deckDao().insertDeck(DeckEntity(name = "Spanish Idioms", languageCode = "es-ES"))
+        insertFlashcard(deckId, "сопоставляет факты", "ata cabos")
+
+        val ankiInput = """
+            сопоставляет факты<br><br>Инспектор быстро <u>сопоставляет факты</u>.|ata cabos<br><br>La inspectora <u>ata cabos</u> rápido.
+            настаивает на своём<br><br>Он всегда <u>настаивает на своём</u>.|se sale con la suya<br><br>Él siempre <u>se sale con la suya</u>.
+        """.trimIndent()
+
+        val parsed = CardJsonParser.parseImport(ankiInput)
+        assertEquals(2, parsed.validCards.size)
+
+        val summary = repository.importCards(deckId, parsed.validCards, listOf("idioms"))
+        assertEquals(1, summary.importedCount)
+        assertEquals(1, summary.skippedDuplicatesCount)
+        assertEquals(2, db.cardDao().getCardsForDeck(deckId).size)
     }
 }

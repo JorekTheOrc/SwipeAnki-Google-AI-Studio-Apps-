@@ -140,4 +140,39 @@ class ListeningAndShopTest {
         assertTrue(card.matchesQuery("TRAVEL"))
         assertFalse(card.matchesQuery("impossible_query_xyz"))
     }
+
+    @Test
+    fun `listening mc generator never uses English fallback phrases for non-English decks`() {
+        val spanishDeck = listOf(
+            flashcard(1L, "estación", "¿Dónde está la estación ahora?", "Где сейчас станция?"),
+            flashcard(2L, "hotel", "Quiero reservar una habitación.", "Я хочу забронировать номер.")
+        )
+
+        val queue = ListeningTestGenerator.buildListeningMcQueue(
+            allDeckCards = spanishDeck,
+            preferredOptionsCount = 4,
+            random = Random(123)
+        )
+
+        assertEquals(2, queue.size)
+        val forbiddenEnglish = listOf(
+            "I am going home",
+            "buy a ticket",
+            "weather is nice",
+            "near the train station"
+        )
+        queue.forEach { card ->
+            val payload = card.payload as CardPayload.ListeningMc
+            assertTrue(payload.options.size in 2..4)
+            assertEquals(payload.speechText, payload.options[payload.correctIndex])
+            payload.options.forEach { option ->
+                forbiddenEnglish.forEach { english ->
+                    assertFalse(
+                        "Unexpected English fallback '$english' in '$option'",
+                        option.contains(english, ignoreCase = true)
+                    )
+                }
+            }
+        }
+    }
 }

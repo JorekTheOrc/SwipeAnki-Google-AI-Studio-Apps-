@@ -392,6 +392,33 @@ class UserPreferencesDataStore(context: Context) {
         return newlyCompletedQuests
     }
 
+    suspend fun revertReviewRewards(
+        xpDelta: Int,
+        coinsDelta: Int,
+        isTestCard: Boolean = false,
+        isListeningCard: Boolean = false
+    ) {
+        val today = Sm2Scheduler.currentLocalEpochDay()
+        dataStore.edit { prefs ->
+            if (xpDelta > 0) {
+                prefs[Keys.TOTAL_XP] = ((prefs[Keys.TOTAL_XP] ?: 0) - xpDelta).coerceAtLeast(0)
+            }
+            if (coinsDelta > 0) {
+                prefs[Keys.COINS] = ((prefs[Keys.COINS] ?: 0) - coinsDelta).coerceAtLeast(0)
+            }
+            if (isTestCard) {
+                prefs[Keys.TOTAL_TESTS_COMPLETED] = ((prefs[Keys.TOTAL_TESTS_COMPLETED] ?: 0) - 1).coerceAtLeast(0)
+            }
+            if (isListeningCard) {
+                prefs[Keys.LISTENING_TESTS_COMPLETED] = ((prefs[Keys.LISTENING_TESTS_COMPLETED] ?: 0) - 1).coerceAtLeast(0)
+            }
+            if (prefs[Keys.QUEST_EPOCH_DAY] == today) {
+                val reviewed = ((prefs[Keys.QUEST_REVIEWED_TODAY] ?: 0) - 1).coerceAtLeast(0)
+                prefs[Keys.QUEST_REVIEWED_TODAY] = reviewed
+            }
+        }
+    }
+
     suspend fun recordSessionCompleted(
         survivedWithHearts: Boolean,
         gamificationEnabled: Boolean,
